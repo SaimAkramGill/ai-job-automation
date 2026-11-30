@@ -15,7 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Providers>
           <header className="topbar">
             <Link href="/" className="brand">JobPilot</Link>
-            <nav><Link href="/login">Sign in</Link><Link href="/register">Create account</Link><Link href="/profile">Profile</Link></nav>
+            <nav><Link href="/login">Sign in</Link><Link href="/register">Create account</Link><Link href="/profile">Profile</Link><Link href="/resumes">Resumes</Link></nav>
           </header>
           <main className="container">{children}</main>
           <footer className="footer">Open source · Self-hostable · Your job search stays yours</footer>
