@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -17,14 +19,28 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
-def create_access_token(subject: str) -> str:
-    expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    return jwt.encode({"sub": subject, "exp": expires}, settings.secret_key, algorithm=ALGORITHM)
+def create_access_token(user_id: int, token_version: int) -> str:
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(minutes=settings.access_token_expire_minutes)
+    return jwt.encode(
+        {"sub": str(user_id), "ver": token_version, "iat": now, "exp": expires},
+        settings.secret_key,
+        algorithm=ALGORITHM,
+    )
 
 
-def decode_access_token(token: str) -> str:
+def decode_access_token(token: str) -> tuple[int, int]:
     payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
     subject = payload.get("sub")
-    if not subject:
-        raise jwt.InvalidTokenError("Token subject is missing")
-    return str(subject)
+    version = payload.get("ver")
+    if subject is None or version is None:
+        raise jwt.InvalidTokenError("Required token claims are missing")
+    return int(subject), int(version)
+
+
+def new_one_time_token() -> str:
+    return secrets.token_urlsafe(36)
+
+
+def hash_one_time_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
