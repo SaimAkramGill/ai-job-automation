@@ -8,6 +8,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -84,7 +85,7 @@ def consume_action_token(db: Session, raw_token: str, purpose: str) -> User:
     if record is None:
         raise HTTPException(status_code=400, detail="Invalid or expired link")
     record.consumed_at = utc_now()
-    db.commit()
+    db.flush()
     user = db.get(User, record.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=400, detail="Invalid or expired link")
@@ -116,7 +117,11 @@ def register(request: Request, payload: UserCreate, db: Session = Depends(get_db
         raise HTTPException(status_code=409, detail="An account with this email already exists")
     user = User(email=normalized_email, password_hash=hash_password(payload.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
     db.refresh(user)
     try:
         token = issue_action_token(
