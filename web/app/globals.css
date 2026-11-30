@@ -33,3 +33,13 @@ small, .small { font-size: 12px; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
 .footer { border-top: 1px solid var(--line); padding: 24px; text-align: center; color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) { .topbar { padding: 0 18px; } nav { gap: 12px; } nav a { font-size: 12px; } .container { margin: 32px auto; } .feature-grid { grid-template-columns: 1fr; margin-top: 42px; } .hero { padding: 25px 0; } }
+
+.resume-layout { display: grid; grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.6fr); gap: 28px; margin-top: 28px; }
+.resume-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.resume-item button:first-child { width: 100%; justify-content: flex-start; text-align: left; }
+.small-button { padding: 7px 10px; font-size: 12px; }
+.upload { margin-top: 16px; }
+input[type="file"] { border: 1px dashed var(--line); }
+select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: white; color: var(--ink); font: inherit; }
+.resume-layout > div { display: grid; gap: 14px; align-content: start; }
+@media (max-width: 700px) { .resume-layout { grid-template-columns: 1fr; } }
