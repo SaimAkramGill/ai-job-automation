@@ -19,6 +19,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Verify database migrations
+        env:
+          SECRET_KEY: test-only-secret-key-that-is-long-enough-123456
+          DATABASE_URL: sqlite:///./ci-migration.db
+          ENVIRONMENT: development
+        run: alembic upgrade head
       - name: Run tests
         env:
           SECRET_KEY: test-only-secret-key-that-is-long-enough-123456
