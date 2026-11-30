@@ -15,7 +15,8 @@ export default function RegisterPage() {
     setMessage("");
     setError("");
     setBusy(true);
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     try {
       const response = await fetch(`${API}/api/v1/auth/register`, {
         method: "POST",
@@ -25,7 +26,7 @@ export default function RegisterPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail ?? "Unable to create account");
       setMessage("Account created. Check your email for the verification link before signing in.");
-      event.currentTarget.reset();
+      form.reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create account");
     } finally {
