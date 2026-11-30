@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export default function VerifyEmailPage() {
+function VerifyEmailContent() {
   const params = useSearchParams();
   const [message, setMessage] = useState("Verifying your email…");
   const [failed, setFailed] = useState(false);
@@ -25,4 +25,9 @@ export default function VerifyEmailPage() {
     });
   }, [params]);
   return <section className="panel narrow"><h1>Email verification</h1><p className={failed ? "error" : "success"}>{message}</p><Link className="button" href="/login">Continue to sign in</Link></section>;
+}
+
+
+export default function VerifyEmailPage() {
+  return <Suspense fallback={<section className="panel narrow"><h1>Email verification</h1><p>Loading verification link…</p></section>}><VerifyEmailContent /></Suspense>;
 }
