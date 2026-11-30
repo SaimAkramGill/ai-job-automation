@@ -43,6 +43,8 @@ class AccountDeleteRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, max_length=200)
+    contact_email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=80)
     headline: str | None = Field(default=None, max_length=300)
     location: str | None = Field(default=None, max_length=200)
     summary: str | None = None
