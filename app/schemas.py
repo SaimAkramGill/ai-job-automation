@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -45,10 +46,35 @@ class ProfileUpdate(BaseModel):
     headline: str | None = Field(default=None, max_length=300)
     location: str | None = Field(default=None, max_length=200)
     summary: str | None = None
+    skills: list[str] | None = None
+    experience: list[dict] | None = None
+    education: list[dict] | None = None
+    languages: list[dict] | None = None
+    work_authorization: str | None = Field(default=None, max_length=300)
 
 
 class ProfileRead(ProfileUpdate):
     id: int
+
+
+class ResumeRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    version_of_id: int | None
+    original_filename: str
+    title: str
+    content_type: str
+    file_size: int
+    sha256: str
+    extracted_fields: dict
+    review_status: str
+    is_primary: bool
+    created_at: datetime
+
+
+class ResumeReview(BaseModel):
+    extracted_fields: dict
+    confirm: bool = False
 
 
 class JobCreate(BaseModel):
