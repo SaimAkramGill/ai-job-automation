@@ -42,6 +42,7 @@ export default function LoginPage() {
       {error && <p className="error">{error}</p>}
       <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
+    <p className="muted"><Link href="/forgot-password">Forgot your password?</Link></p>
     <p className="muted">New to JobPilot? <Link href="/register">Create an account</Link></p>
   </section>;
 }
