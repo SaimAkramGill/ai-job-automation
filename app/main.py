@@ -54,6 +54,11 @@ app.add_middleware(
 def issue_action_token(
     db: Session, user: User, purpose: str, expires_minutes: int
 ) -> str:
+    db.query(AuthToken).filter(
+        AuthToken.user_id == user.id,
+        AuthToken.purpose == purpose,
+        AuthToken.consumed_at.is_(None),
+    ).update({"consumed_at": utc_now()})
     raw_token = new_one_time_token()
     record = AuthToken(
         user_id=user.id,
