@@ -15,7 +15,8 @@
 - [ ] Refresh-token rotation and session/device management.
 - [ ] Shared Redis-backed rate limiting for multi-instance deployments.
 - [ ] Hardened HttpOnly-cookie + CSRF browser session; current browser access token is memory-only.
-- [ ] Production email delivery configuration, password-reset UI, email-change flow, and operational hardening.
+- [x] Password-reset request and reset form screens.
+- [ ] Production email delivery configuration, email-change flow, and operational hardening.
 - [ ] Run and pass CI/test suite against the committed repository.
 
 ## M2 — Profile and resume management
