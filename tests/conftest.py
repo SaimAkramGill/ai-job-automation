@@ -16,6 +16,8 @@ from app.main import app
 
 @pytest.fixture()
 def client(monkeypatch):
+    # Each test gets a clean in-memory rate-limit counter; production limits remain enabled.
+    app.state.limiter._storage.reset()
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
