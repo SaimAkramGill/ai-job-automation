@@ -15,6 +15,7 @@ export default function ResumesPage() {
   const { token } = useAuth();
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [versionParent, setVersionParent] = useState("");
   const [fields, setFields] = useState<Record<string, unknown>>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -32,7 +33,8 @@ export default function ResumesPage() {
     if (!file || !token) return;
     setError(""); setNotice("");
     const body = new FormData(); body.append("file", file);
-    const response = await fetch(`${API}/api/v1/resumes`, { method: "POST", headers, body });
+    const query = versionParent ? `?version_of_id=${versionParent}` : "";
+    const response = await fetch(`${API}/api/v1/resumes${query}`, { method: "POST", headers, body });
     if (!response.ok) { setError((await response.json()).detail ?? "Upload failed."); return; }
     const resume = await response.json();
     setSelected(resume.id); setFields(resume.extracted_fields); setNotice("Resume uploaded. Review the extracted information before confirming it.");
@@ -64,6 +66,7 @@ export default function ResumesPage() {
   return <section className="panel">
     <p className="eyebrow">CAREER PROFILE</p><h1>Resumes</h1>
     <p className="muted">Upload PDF or DOCX files up to 10 MB. JobPilot extracts a draft only; nothing enters your profile until you confirm it.</p>
+    <label>Save as a new version of (optional)<select value={versionParent} onChange={e => setVersionParent(e.target.value)}><option value="">New resume</option>{resumes.map(item => <option key={item.id} value={item.id}>{item.title} (#{item.id})</option>)}</select></label>
     <label className="upload">Upload a resume<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={upload} /></label>
     {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
     <div className="resume-layout">
@@ -84,7 +87,7 @@ export default function ResumesPage() {
         <label>Languages (comma separated)<input value={Array.isArray(fields.languages) ? fields.languages.join(", ") : ""} onChange={e => setFields(current => ({ ...current, languages: e.target.value.split(",").map(x => x.trim()).filter(Boolean) }))} /></label>
         <label>Work authorization<input value={String(fields.work_authorization ?? "")} onChange={e => updateText("work_authorization", e.target.value)} /></label>
         <div className="actions"><button onClick={() => review(false)} className="secondary">Save draft</button><button onClick={() => review(true)}>Confirm and update profile</button></div>
-        <a href={`${API}/api/v1/resumes/${active.id}/file`} onClick={e => { e.preventDefault(); setError("Use an authenticated download client for the private original file."); }}>Original file (private)</a>
+        <button className="secondary" onClick={async () => { const response = await fetch(`${API}/api/v1/resumes/${active.id}/file`, { headers }); if (!response.ok) { setError("Could not download the original file."); return; } const blob = await response.blob(); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = active.original_filename; anchor.click(); URL.revokeObjectURL(url); }}>Download original file</button>
       </div>}
     </div>
   </section>;
