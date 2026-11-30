@@ -177,8 +177,11 @@ def review_resume(
             db.add(profile)
         # Only user-confirmed values are copied into the canonical profile.
         for key in ("full_name", "contact_email", "phone", "location", "summary", "work_authorization"):
-            if fields.get(key):
-                setattr(profile, key, fields[key])
+            value = fields.get(key)
+            if key == "contact_email":
+                value = value or fields.get("email")
+            if value:
+                setattr(profile, key, value)
         if isinstance(fields.get("skills"), list):
             profile.skills = fields["skills"]
         if isinstance(fields.get("experience"), list):
