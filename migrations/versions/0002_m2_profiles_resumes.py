@@ -17,6 +17,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     for name, typ in [
+        ("contact_email", sa.String(length=320)), ("phone", sa.String(length=80)),
         ("skills", sa.JSON()), ("experience", sa.JSON()), ("education", sa.JSON()),
         ("languages", sa.JSON()), ("work_authorization", sa.String(length=300)),
     ]:
@@ -49,5 +50,5 @@ def downgrade() -> None:
     op.drop_index("ix_resumes_version_of_id", table_name="resumes")
     op.drop_index("ix_resumes_user_id", table_name="resumes")
     op.drop_table("resumes")
-    for name in ("work_authorization", "languages", "education", "experience", "skills"):
+    for name in ("work_authorization", "languages", "education", "experience", "skills", "phone", "contact_email"):
         op.drop_column("profiles", name)
