@@ -71,7 +71,7 @@ export default function ResumesPage() {
     {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
     <div className="resume-layout">
       <aside><h2>Your resumes</h2>{resumes.map(item => <article className="resume-item" key={item.id}>
-        <button className="secondary" onClick={() => { setSelected(item.id); setFields(item.extracted_fields); }}>{item.title} · v{item.version_of_id ?? item.id}</button>
+        <button className="secondary" onClick={() => { setSelected(item.id); setFields(item.extracted_fields); }}>{item.title} · {item.version_of_id ? `new version of #${item.version_of_id}` : "original"}</button>
         <p className="muted small">{item.review_status} · {(item.file_size / 1024).toFixed(0)} KB</p>
         <button className="danger small-button" onClick={() => remove(item.id)}>Delete</button>
       </article>)}{resumes.length === 0 && <p className="muted">No resumes uploaded yet.</p>}</aside>
