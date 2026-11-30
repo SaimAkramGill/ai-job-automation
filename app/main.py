@@ -324,3 +324,8 @@ def list_jobs(
     return list(
         db.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc()))
     )
+
+
+from app.resumes import router as resumes_router
+
+app.include_router(resumes_router)
