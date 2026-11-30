@@ -7,7 +7,7 @@ import { useAuth } from "../providers";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type Profile = {
-  full_name?: string | null; headline?: string | null; location?: string | null; summary?: string | null;
+  full_name?: string | null; contact_email?: string | null; phone?: string | null; headline?: string | null; location?: string | null; summary?: string | null;
   skills?: string[] | null; experience?: {description?: string}[] | null; education?: {description?: string}[] | null;
   languages?: {name?: string}[] | null; work_authorization?: string | null;
 };
@@ -70,6 +70,8 @@ export default function ProfilePage() {
     <p className="muted">Manage the verified facts JobPilot will use for matching and resume tailoring. <Link href="/resumes">Upload or review a resume</Link>.</p>
     <form className="form" onSubmit={save}>
       <label>Full name<input value={profile.full_name ?? ""} onChange={e => set("full_name", e.target.value)} /></label>
+      <label>Contact email<input type="email" value={profile.contact_email ?? ""} onChange={e => set("contact_email", e.target.value)} /></label>
+      <label>Phone<input value={profile.phone ?? ""} onChange={e => set("phone", e.target.value)} /></label>
       <label>Professional headline<input value={profile.headline ?? ""} onChange={e => set("headline", e.target.value)} /></label>
       <label>Location<input value={profile.location ?? ""} onChange={e => set("location", e.target.value)} /></label>
       <label>Professional summary<textarea rows={5} value={profile.summary ?? ""} onChange={e => set("summary", e.target.value)} /></label>
