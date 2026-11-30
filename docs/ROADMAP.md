@@ -2,15 +2,21 @@
 
 ## M0 — Repository and developer foundation
 - [x] Project metadata, container setup, environment template, license.
-- [x] Initial FastAPI scaffold, authentication, user profile, user-owned jobs.
-- [ ] CI, formatting/linting, test suite, migrations.
+- [x] Initial FastAPI scaffold and documented product architecture.
 
 ## M1 — Secure multi-user foundation
-- [ ] PostgreSQL + Alembic migrations.
-- [ ] Email verification, password reset, refresh-token rotation, rate limiting.
-- [ ] Automated tenant-isolation tests (two users cannot read or modify each other's records).
-- [ ] Account export and deletion.
-- [ ] Frontend registration, login, profile screens.
+- [x] PostgreSQL service and Alembic schema migrations.
+- [x] Registration, Argon2 password hashing, email verification, login, and expiring access tokens.
+- [x] One-time password reset and access-token revocation after password changes.
+- [x] Per-IP API rate limits for authentication and a default API limit (process-local MVP implementation).
+- [x] Account JSON export and password-confirmed account deletion.
+- [x] Automated tests for email verification, password reset, tenant isolation, export, and deletion.
+- [x] Initial Next.js registration, verification, login, and profile screens.
+- [ ] Refresh-token rotation and session/device management.
+- [ ] Shared Redis-backed rate limiting for multi-instance deployments.
+- [ ] Hardened HttpOnly-cookie + CSRF browser session; current browser access token is memory-only.
+- [ ] Production email delivery configuration, password-reset UI, email-change flow, and operational hardening.
+- [ ] Run and pass CI/test suite against the committed repository.
 
 ## M2 — Profile and resume management
 - [ ] PDF/DOCX ingestion and structured extraction.
@@ -42,11 +48,11 @@
 - [ ] Secure credential handling and audit trail.
 
 ## M7 — Production-ready open-source release
-- [ ] Next.js UI, accessibility, localization.
+- [ ] Public hosted deployment, privacy notice, terms, support and abuse processes.
 - [ ] Docker deployment guide, PostgreSQL, worker, object storage.
 - [ ] CI, tests, security scanning, backup/restore docs.
 - [ ] Contribution guide, issue templates, release process, privacy documentation.
 
 ## Release principle
 
-Deliver a working, secure vertical slice before broad automation: a user can register, maintain a profile, add jobs, and see only their own records. Add AI and browser automation only after data isolation and approval controls are tested.
+Deliver a working, secure vertical slice before broad automation: a user can register, verify an email, maintain a profile, add jobs, export their data, delete their account, and see only their own records. Add AI and browser automation only after data isolation and approval controls are tested.
