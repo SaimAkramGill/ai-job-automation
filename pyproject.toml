@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jobpilot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open-source, self-hostable, multi-user AI job-search assistant"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -20,7 +20,9 @@ dependencies = [
   "psycopg[binary]>=3.2,<4.0",
   "email-validator>=2.2,<3.0",
   "python-multipart>=0.0.9,<1.0",
-  "slowapi>=0.1.9,<1.0"
+  "slowapi>=0.1.9,<1.0",
+  "pypdf>=5.0,<7.0",
+  "python-docx>=1.1,<2.0"
 ]
 
 [project.optional-dependencies]
