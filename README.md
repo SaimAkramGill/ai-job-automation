@@ -6,14 +6,16 @@ Open-source, self-hostable, multi-user AI job-search and application assistant.
 
 JobPilot is a public project with an open-source distribution model. Anyone can run their own instance and create accounts. There are no subscription tiers or paid-only capabilities in the initial release.
 
-## M1 features
+## M1 and M2 features
 
 - Multi-user accounts, Argon2 password hashing, signed expiring access tokens.
 - Email verification and one-time password-reset links.
 - Per-IP API rate limits (in-process for the single-instance MVP).
 - User-owned profile and job records, account export, and password-confirmed account deletion.
 - PostgreSQL persistence and Alembic schema migrations.
-- Next.js registration, email verification, login, and profile screens.
+- Next.js registration, email verification, login, structured career profile, and resume review screens.
+- Private PDF/DOCX resume uploads, conservative text extraction, user-confirmed profile facts, and parent-linked resume versions.
+- Resume files are stored in the persistent `resume_uploads` Docker volume and served only through authenticated API endpoints.
 - Automated tests for verification, password reset, token revocation, tenant isolation, export, and deletion.
 
 ## Architecture
@@ -55,7 +57,7 @@ Tests use an isolated in-memory SQLite database. Production and Docker Compose u
 - The initial browser client keeps the access token in memory only. Reloading the page signs the user out; this avoids persistent browser storage until a hardened HttpOnly-cookie + CSRF design is added.
 - The included rate limiter is process-local. A multi-instance public deployment must move rate-limit state to Redis or an equivalent shared store.
 - Configure SMTP, HTTPS, a strong secret, secure database credentials, backups, monitoring, and a privacy notice before accepting public users.
-- Uploaded CVs and generated documents will be private assets; document ingestion/storage is a later milestone.
+- Uploaded CVs are stored in a private persistent volume; access is scoped to the owning account and original files are never exposed as public static assets.
 - No automatic final application submission: a human approval gate is mandatory.
 - Job-source connectors must respect source terms, robots policies, rate limits, and supported APIs. No CAPTCHA or access-control bypass.
 
