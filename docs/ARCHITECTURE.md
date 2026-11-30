@@ -4,24 +4,31 @@
 
 JobPilot is a public, open-source, self-hostable application. The initial release has no subscription tiers, billing system, or paid-only capabilities. A public demo deployment may be operated separately, but the repository must remain usable by anyone running their own instance.
 
-## Architectural boundaries
+## M1 deployment architecture
 
-1. **Web client** — account creation, profile/CV management, job inbox, match explanations, resume review, application tracker.
-2. **API** — authentication, authorization, validation, user-owned resources, orchestration.
-3. **Domain services** — profile extraction, job normalization, deduplication, matching, resume generation, application workflow.
-4. **Connectors** — adapters implementing a common interface for job sources and optional external services.
-5. **Workers** — scheduled collection, document processing, AI tasks, and browser-assisted form preparation.
-6. **Persistence** — PostgreSQL for production; private object storage for CVs and generated documents.
+- **Web:** Next.js 15 / React 19, registration, verification, login, profile and account actions.
+- **API:** FastAPI, JWT bearer authentication, SQLAlchemy, Pydantic validation.
+- **Database:** PostgreSQL 16, schema managed with Alembic.
+- **Email:** SMTP in hosted environments; development logs action links to the API container output.
+- **Containers:** Docker Compose starts PostgreSQL, API and web application.
 
 ## Multi-tenancy and privacy
 
-- Every user-owned row carries a non-null `user_id`; all reads, updates, deletes, exports, and background jobs are scoped to the authenticated user.
+- Every user-owned row carries a non-null user_id; all reads, updates, deletes, exports, and background jobs are scoped to the authenticated user.
 - Never trust a client-supplied user ID. Derive ownership from the verified access token.
 - Use database constraints and indexes to enforce per-user uniqueness where appropriate.
 - Keep uploaded CVs and generated documents private; use short-lived authorized download links.
 - Encrypt integration credentials at rest; never log tokens, passwords, CV text, or application form contents.
 - Provide account export and deletion workflows.
 - A public hosted instance requires rate limits, email verification, abuse controls, backups, monitoring, and a privacy notice before accepting public registrations.
+
+## Authentication
+
+- Passwords are hashed with Argon2.
+- Email verification and password-reset links are cryptographically random, one-time, expiring tokens; only token hashes are persisted.
+- Password reset increments a per-user token version to invalidate previously issued access tokens.
+- The first web client keeps bearer tokens in memory only; refresh loses the session. A production persistent browser session must use secure HttpOnly cookies and CSRF protection.
+- SlowAPI rate limits are currently process-local. Deployments with multiple API workers or replicas must use a shared Redis-backed limiter before going public.
 
 ## Domain model (planned)
 
@@ -31,7 +38,7 @@ JobPilot is a public, open-source, self-hostable application. The initial releas
 - Application, ApplicationEvent, ApplicationDocument
 - IntegrationCredential, WorkflowRun, AuditEvent
 
-The first API scaffold currently implements User, Profile, and user-owned Job records. The remaining entities are introduced incrementally.
+The M1 schema implements User, Profile, Job and AuthToken. Further entities are introduced incrementally.
 
 ## Job source connectors
 
@@ -62,8 +69,8 @@ Generated content must be grounded in user-confirmed profile facts and source re
 
 The core application must work without an AI key for account/profile/job CRUD. AI tasks use a provider interface selected by environment configuration. Users may bring their own API key; keys must be encrypted and must never be exposed to the browser or logs.
 
-## Deployment
+## Deployment and release gates
 
 - Local development: Docker Compose.
-- Production: PostgreSQL, private object storage, worker queue, TLS reverse proxy, secrets manager, backups, monitoring, and documented restore tests.
-- Run database migrations before app startup; do not rely on `create_all` in production.
+- Before a public hosted deployment: configure SMTP, HTTPS, strong secrets, secure DB credentials, shared rate limiting, cookie/CSRF session design, backups, monitoring, abuse response, privacy notice, and account deletion verification.
+- Run database migrations before app startup; do not rely on create_all in production.
