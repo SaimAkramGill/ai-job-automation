@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
@@ -16,7 +17,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.email_service import send_action_email
-from app.models import AuthToken, Job, Profile, User, utc_now
+from app.models import AuthToken, Job, Profile, Resume, User, utc_now
 from app.schemas import (
     AccountDeleteRequest,
     JobCreate,
@@ -246,10 +247,20 @@ def export_account(
                 "headline": profile.headline,
                 "location": profile.location,
                 "summary": profile.summary,
+                "skills": profile.skills,
+                "experience": profile.experience,
+                "education": profile.education,
+                "languages": profile.languages,
+                "work_authorization": profile.work_authorization,
             }
             if profile
             else None
         ),
+        "resumes": [
+            {"id": resume.id, "filename": resume.original_filename, "sha256": resume.sha256,
+             "review_status": resume.review_status, "created_at": resume.created_at.isoformat()}
+            for resume in db.scalars(select(Resume).where(Resume.user_id == user.id))
+        ],
         "jobs": [
             {
                 "source": job.source,
@@ -275,6 +286,10 @@ def delete_account(
 ) -> Response:
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=400, detail="Password confirmation failed")
+    for resume in db.scalars(select(Resume).where(Resume.user_id == user.id)):
+        stored_file = Path(settings.upload_dir) / resume.storage_key
+        if stored_file.is_file():
+            stored_file.unlink()
     db.delete(user)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
