@@ -346,3 +346,41 @@ def list_jobs(
 from app.resumes import router as resumes_router
 
 app.include_router(resumes_router)
+
+
+# M3 job-source API
+from pydantic import BaseModel, Field
+from app.models import JobSearchPreference
+from app.job_sources import router as job_sources_router
+app.include_router(job_sources_router)
+
+
+class SearchPreferenceUpdate(BaseModel):
+    locations: list[str] = Field(default=["Austria", "Germany", "Switzerland", "Denmark"], min_length=1, max_length=20)
+    workplace_types: list[str] = Field(default=["onsite", "hybrid", "remote"], min_length=1, max_length=3)
+    frequency: str = "daily"
+    discovery_mode: str = "both"
+
+
+@app.get(f"{settings.api_v1_prefix}/job-preferences")
+def read_job_preferences(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    pref = db.scalar(select(JobSearchPreference).where(JobSearchPreference.user_id == user.id))
+    if pref is None:
+        return {"locations": ["Austria", "Germany", "Switzerland", "Denmark"], "workplace_types": ["onsite", "hybrid", "remote"], "frequency": "daily", "discovery_mode": "both"}
+    return {"locations": pref.locations, "workplace_types": pref.workplace_types, "frequency": pref.frequency, "discovery_mode": pref.discovery_mode}
+
+
+@app.put(f"{settings.api_v1_prefix}/job-preferences")
+def update_job_preferences(payload: SearchPreferenceUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    if payload.frequency != "daily" or payload.discovery_mode != "both":
+        raise HTTPException(400, "M3 supports daily scheduled sync and both manual and scheduled discovery")
+    if any(x not in {"onsite", "hybrid", "remote"} for x in payload.workplace_types):
+        raise HTTPException(400, "Invalid workplace type")
+    pref = db.scalar(select(JobSearchPreference).where(JobSearchPreference.user_id == user.id))
+    if pref is None:
+        pref = JobSearchPreference(user_id=user.id)
+        db.add(pref)
+    pref.locations, pref.workplace_types = payload.locations, payload.workplace_types
+    pref.frequency, pref.discovery_mode = payload.frequency, payload.discovery_mode
+    db.commit()
+    return {"locations": pref.locations, "workplace_types": pref.workplace_types, "frequency": pref.frequency, "discovery_mode": pref.discovery_mode}

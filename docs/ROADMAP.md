@@ -31,10 +31,15 @@
 - [ ] Run and pass CI/test suite against the committed repository.
 
 ## M3 — Job-source connector framework
-- [ ] Connector protocol, scheduler, retries, source health.
-- [ ] Initial permitted connectors (public ATS endpoints, feeds, user imports).
-- [ ] CSV/XLSX import and export.
-- [ ] Normalization, deduplication, expiry, and source attribution.
+- [x] Typed normalized-job contract and provider registry.
+- [x] Public Greenhouse, Lever, and Workday CXS connectors (Workday requires employer host/tenant/site).
+- [x] Per-user source management, manual sync, daily UTC worker, run history, and source health.
+- [x] User-supplied public HTTPS job URLs and CSV/XLSX import/export.
+- [x] Normalized tenant-owned postings, source attribution, and source-ID/URL deduplication.
+- [x] Per-user location/workplace preferences (Austria, Germany, Switzerland, Denmark; onsite/hybrid/remote defaults).
+- [ ] More ATS providers and feed formats; reliable source-specific closed-job reconciliation.
+- [ ] Shared distributed scheduler/locking and queue-backed retries for multi-worker deployments.
+- [ ] Run and pass CI/test suite against the committed repository.
 
 ## M4 — Explainable AI matching
 - [ ] Configurable threshold (70% default).

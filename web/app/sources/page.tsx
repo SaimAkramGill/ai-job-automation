@@ -1,0 +1,22 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useAuth } from "../providers";
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+type Source = { id:number; name:string; connector_type:string; base_url:string|null; enabled:boolean; health_status:string; last_synced_at:string|null; last_error:string|null };
+export default function SourcesPage() {
+  const {token}=useAuth(); const [items,setItems]=useState<Source[]>([]); const [name,setName]=useState(""); const [kind,setKind]=useState("greenhouse"); const [url,setUrl]=useState(""); const [config,setConfig]=useState('{"board_token":"your-board-token","company":"Company name"}'); const [notice,setNotice]=useState(""); const [error,setError]=useState("");
+  const headers:Record<string,string>=token?{Authorization:`Bearer ${token}`}:{};
+  async function load(){if(!token)return; const r=await fetch(API+"/api/v1/job-sources",{headers}); if(r.ok)setItems(await r.json());}
+  useEffect(()=>{void load();},[token]);
+  async function add(){setError("");setNotice("");try{const body={name,connector_type:kind,base_url:url||null,config:JSON.parse(config)};const r=await fetch(API+"/api/v1/job-sources",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.detail||"Could not add source");setName("");setNotice("Source added.");await load();}catch(e){setError(e instanceof Error?e.message:"Invalid source settings");}}
+  async function sync(id:number){setError("");setNotice("");const r=await fetch(API+`/api/v1/job-sources/${id}/sync`,{method:"POST",headers});const d=await r.json();if(!r.ok)setError(d.detail||"Sync failed");else setNotice(`Sync complete: ${d.imported} new, ${d.updated} updated, ${d.skipped} skipped.`);await load();}
+  async function remove(id:number){const r=await fetch(API+`/api/v1/job-sources/${id}`,{method:"DELETE",headers});if(r.ok)await load();}
+  if(!token)return <section className="panel narrow"><h1>Job sources</h1><p>Please <Link href="/login">sign in</Link>.</p></section>;
+  return <section className="panel"><p className="eyebrow">M3 · CONNECTORS</p><h1>Job sources</h1><p className="muted">Add public ATS boards. Greenhouse and Lever are fetched through public job-board endpoints. Workday requires the employer host, tenant and site. Generic career pages are stored as manual-review sources unless a supported ATS can be identified.</p>
+  {error&&<p className="error">{error}</p>}{notice&&<p className="success">{notice}</p>}
+  <div className="form-grid"><label>Source name<input value={name} onChange={e=>setName(e.target.value)} placeholder="Company careers"/></label><label>Connector<select value={kind} onChange={e=>{setKind(e.target.value);setConfig(e.target.value==="greenhouse"?'{"board_token":"your-board-token","company":"Company"}':e.target.value==="lever"?'{"site":"company","company":"Company"}':e.target.value==="workday"?'{"host":"company.wd1.myworkdayjobs.com","tenant":"tenant","site":"External"}':'{}');}}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="workday">Workday CXS</option><option value="career_page">Company career page (detect ATS)</option><option value="manual_url">Manual URL source</option></select></label><label className="full">Career page URL (optional)<input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://careers.company.com"/></label><label className="full">Connector configuration (JSON)<textarea rows={4} value={config} onChange={e=>setConfig(e.target.value)}/></label></div>
+  <button onClick={add} disabled={!name.trim()}>Add source</button>
+  <h2>Your configured sources</h2>{items.map(s=><article className="resume-item" key={s.id}><div className="actions"><strong>{s.name}</strong><span className="muted">{s.connector_type} · {s.health_status}</span><button onClick={()=>sync(s.id)}>Sync now</button><button className="danger" onClick={()=>remove(s.id)}>Delete</button></div><p className="muted small">{s.base_url||"ATS endpoint"}{s.last_synced_at? " · Last sync "+new Date(s.last_synced_at).toLocaleString():""}</p>{s.last_error&&<p className="error small">{s.last_error}</p>}</article>)}{items.length===0&&<p className="muted">No sources yet. Add a Greenhouse or Lever board, or configure a Workday tenant.</p>}
+  <p className="muted small">Scheduled sync runs daily at 03:00 UTC when the separate worker service is running. Use Sync now for an immediate run.</p></section>;
+}

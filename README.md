@@ -6,7 +6,7 @@ Open-source, self-hostable, multi-user AI job-search and application assistant.
 
 JobPilot is a public project with an open-source distribution model. Anyone can run their own instance and create accounts. There are no subscription tiers or paid-only capabilities in the initial release.
 
-## M1 and M2 features
+## M1–M3 features
 
 - Multi-user accounts, Argon2 password hashing, signed expiring access tokens.
 - Email verification and one-time password-reset links.
@@ -17,6 +17,11 @@ JobPilot is a public project with an open-source distribution model. Anyone can 
 - Private PDF/DOCX resume uploads, conservative text extraction, user-confirmed profile facts, and parent-linked resume versions.
 - Resume files are stored in the persistent `resume_uploads` Docker volume and served only through authenticated API endpoints.
 - Automated tests for verification, password reset, token revocation, tenant isolation, export, and deletion.
+- Per-user job-source registry and normalized job workspace.
+- Public Greenhouse, Lever, and Workday CXS connectors; company career pages can be registered and supported ATS URLs detected.
+- Manual sync plus a separate daily UTC worker; sync history and source health.
+- User-provided public HTTPS job URLs, CSV/XLSX import, and XLSX export.
+- Per-user defaults for Austria, Germany, Switzerland, Denmark and onsite/hybrid/remote roles.
 
 ## Architecture
 
@@ -25,7 +30,7 @@ JobPilot is a public project with an open-source distribution model. Anyone can 
 - Frontend: Next.js 15 / React 19.
 - AI: provider abstraction planned; no AI provider key is needed for account/profile/job management.
 - Browser automation: planned for a later milestone and gated by explicit user approval.
-- Deployment: Docker Compose.
+- Deployment: Docker Compose (API, Next.js, PostgreSQL, and a separate daily sync worker).
 
 ## Quick start
 
