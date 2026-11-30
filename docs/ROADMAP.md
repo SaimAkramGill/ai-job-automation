@@ -20,10 +20,15 @@
 - [ ] Run and pass CI/test suite against the committed repository.
 
 ## M2 — Profile and resume management
-- [ ] PDF/DOCX ingestion and structured extraction.
-- [ ] User review and confirmation of extracted facts.
-- [ ] Multiple resumes and versioned profile history.
-- [ ] Skills, experience, education, language, location, and work authorization.
+- [x] PDF/DOCX ingestion and conservative text extraction.
+- [x] User review and confirmation before facts enter the canonical profile.
+- [x] Multiple resume uploads with parent-version linking.
+- [x] Structured skills, experience, education, language, location, and work-authorization fields.
+- [x] Private per-user file storage, download authorization, and deletion.
+- [ ] OCR for scanned/image-only resumes.
+- [ ] Rich structured editing for each experience and education record.
+- [ ] Profile history snapshots and primary-resume selection.
+- [ ] Run and pass CI/test suite against the committed repository.
 
 ## M3 — Job-source connector framework
 - [ ] Connector protocol, scheduler, retries, source health.
