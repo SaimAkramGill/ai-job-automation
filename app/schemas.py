@@ -54,6 +54,7 @@ class ProfileUpdate(BaseModel):
 
 
 class ProfileRead(ProfileUpdate):
+    model_config = ConfigDict(from_attributes=True)
     id: int
 
 
