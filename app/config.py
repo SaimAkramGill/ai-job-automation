@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     password_reset_token_expire_minutes: int = 30
     cors_origins: str = "http://localhost:3000"
     public_base_url: str = "http://localhost:3000"
+    upload_dir: str = "/data/uploads"
+    max_resume_upload_bytes: int = 10 * 1024 * 1024
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
