@@ -3,7 +3,6 @@ import io
 import re
 import uuid
 from pathlib import Path
-from zipfile import BadZipFile
 
 from docx import Document
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -177,7 +176,7 @@ def review_resume(
             profile = Profile(user_id=user.id)
             db.add(profile)
         # Only user-confirmed values are copied into the canonical profile.
-        for key in ("full_name", "location", "summary", "work_authorization"):
+        for key in ("full_name", "contact_email", "phone", "location", "summary", "work_authorization"):
             if fields.get(key):
                 setattr(profile, key, fields[key])
         if isinstance(fields.get("skills"), list):
@@ -191,7 +190,7 @@ def review_resume(
         elif isinstance(fields.get("education_text"), list):
             profile.education = [{"description": item} for item in fields["education_text"]]
         if isinstance(fields.get("languages"), list):
-            profile.languages = fields["languages"]
+            profile.languages = [item if isinstance(item, dict) else {"name": item} for item in fields["languages"]]
     db.commit()
     db.refresh(resume)
     return resume
