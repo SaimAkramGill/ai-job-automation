@@ -1,26 +1,100 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+import logging
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import Base, engine, get_db
+from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import Job, Profile, User
-from app.schemas import JobCreate, JobRead, ProfileRead, ProfileUpdate, TokenRead, UserCreate, UserRead
-from app.security import create_access_token, hash_password, verify_password
+from app.email_service import send_action_email
+from app.models import AuthToken, Job, Profile, User, utc_now
+from app.schemas import (
+    AccountDeleteRequest,
+    JobCreate,
+    JobRead,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    ProfileRead,
+    ProfileUpdate,
+    ResendVerificationRequest,
+    TokenRead,
+    UserCreate,
+    UserRead,
+    VerifyEmailRequest,
+)
+from app.security import (
+    create_access_token,
+    hash_one_time_token,
+    hash_password,
+    new_one_time_token,
+    verify_password,
+)
 
-Base.metadata.create_all(bind=engine)
-
-app = FastAPI(title=settings.app_name, version="0.1.0")
+logger = logging.getLogger("jobpilot")
+limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
+app = FastAPI(title=settings.app_name, version="0.2.0")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+def issue_action_token(
+    db: Session, user: User, purpose: str, expires_minutes: int
+) -> str:
+    raw_token = new_one_time_token()
+    record = AuthToken(
+        user_id=user.id,
+        purpose=purpose,
+        token_hash=hash_one_time_token(raw_token),
+        expires_at=utc_now() + timedelta(minutes=expires_minutes),
+    )
+    db.add(record)
+    db.commit()
+    return raw_token
+
+
+def consume_action_token(db: Session, raw_token: str, purpose: str) -> User:
+    token_hash = hash_one_time_token(raw_token)
+    record = db.scalar(
+        select(AuthToken).where(
+            AuthToken.token_hash == token_hash,
+            AuthToken.purpose == purpose,
+            AuthToken.consumed_at.is_(None),
+            AuthToken.expires_at > utc_now(),
+        )
+    )
+    if record is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired link")
+    record.consumed_at = utc_now()
+    db.commit()
+    user = db.get(User, record.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=400, detail="Invalid or expired link")
+    return user
+
+
+def send_account_link(user: User, token: str, purpose: str) -> None:
+    if purpose == "verify_email":
+        subject = "Verify your JobPilot email"
+        path = "/verify-email"
+    else:
+        subject = "Reset your JobPilot password"
+        path = "/reset-password"
+    url = f"{settings.public_base_url.rstrip('/')}{path}?token={token}"
+    send_action_email(user.email, subject, url)
 
 
 @app.get("/health")
@@ -29,7 +103,8 @@ def health() -> dict[str, str]:
 
 
 @app.post(f"{settings.api_v1_prefix}/auth/register", response_model=UserRead, status_code=201)
-def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
+@limiter.limit("5/minute")
+def register(request: Request, payload: UserCreate, db: Session = Depends(get_db)) -> UserRead:
     normalized_email = str(payload.email).lower()
     existing = db.scalar(select(User).where(User.email == normalized_email))
     if existing:
@@ -38,24 +113,159 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     db.add(user)
     db.commit()
     db.refresh(user)
-    return user
+    try:
+        token = issue_action_token(
+            db, user, "verify_email", settings.verification_token_expire_minutes
+        )
+        send_account_link(user, token, "verify_email")
+    except Exception:
+        logger.exception("Could not send verification email")
+    return UserRead(id=user.id, email=user.email, is_active=user.is_active, email_verified=False)
+
+
+@app.post(f"{settings.api_v1_prefix}/auth/verify-email")
+@limiter.limit("10/minute")
+def verify_email(
+    request: Request, payload: VerifyEmailRequest, db: Session = Depends(get_db)
+) -> dict[str, str]:
+    user = consume_action_token(db, payload.token, "verify_email")
+    user.email_verified_at = utc_now()
+    db.commit()
+    return {"message": "Email verified. You can now sign in."}
+
+
+@app.post(f"{settings.api_v1_prefix}/auth/resend-verification")
+@limiter.limit("3/hour")
+def resend_verification(
+    request: Request,
+    payload: ResendVerificationRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
+    if user is not None and user.is_active and user.email_verified_at is None:
+        try:
+            token = issue_action_token(
+                db, user, "verify_email", settings.verification_token_expire_minutes
+            )
+            send_account_link(user, token, "verify_email")
+        except Exception:
+            logger.exception("Could not resend verification email")
+    return {"message": "If the account needs verification, an email will be sent."}
 
 
 @app.post(f"{settings.api_v1_prefix}/auth/login", response_model=TokenRead)
+@limiter.limit("10/minute")
 def login(
-    form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
 ) -> TokenRead:
     user = db.scalar(select(User).where(User.email == form.username.lower()))
     if user is None or not verify_password(form.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is disabled")
-    return TokenRead(access_token=create_access_token(str(user.id)))
+    if user.email_verified_at is None:
+        raise HTTPException(status_code=403, detail="Please verify your email before signing in")
+    return TokenRead(access_token=create_access_token(user.id, user.token_version))
+
+
+@app.post(f"{settings.api_v1_prefix}/auth/request-password-reset")
+@limiter.limit("3/hour")
+def request_password_reset(
+    request: Request,
+    payload: PasswordResetRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
+    if user is not None and user.is_active:
+        try:
+            token = issue_action_token(
+                db, user, "password_reset", settings.password_reset_token_expire_minutes
+            )
+            send_account_link(user, token, "password_reset")
+        except Exception:
+            logger.exception("Could not send password reset email")
+    return {"message": "If an account exists, password reset instructions will be sent."}
+
+
+@app.post(f"{settings.api_v1_prefix}/auth/reset-password")
+@limiter.limit("5/minute")
+def reset_password(
+    request: Request,
+    payload: PasswordResetConfirm,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    user = consume_action_token(db, payload.token, "password_reset")
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    db.commit()
+    return {"message": "Password updated. Please sign in again."}
 
 
 @app.get(f"{settings.api_v1_prefix}/users/me", response_model=UserRead)
-def read_me(user: User = Depends(get_current_user)) -> User:
-    return user
+def read_me(user: User = Depends(get_current_user)) -> UserRead:
+    return UserRead(
+        id=user.id,
+        email=user.email,
+        is_active=user.is_active,
+        email_verified=user.email_verified_at is not None,
+    )
+
+
+@app.get(f"{settings.api_v1_prefix}/users/me/export")
+def export_account(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.id))
+    jobs = list(
+        db.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at.asc()))
+    )
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            "email": user.email,
+            "created_at": user.created_at.isoformat(),
+            "email_verified": user.email_verified_at is not None,
+        },
+        "profile": (
+            {
+                "full_name": profile.full_name,
+                "headline": profile.headline,
+                "location": profile.location,
+                "summary": profile.summary,
+            }
+            if profile
+            else None
+        ),
+        "jobs": [
+            {
+                "source": job.source,
+                "external_id": job.external_id,
+                "title": job.title,
+                "company": job.company,
+                "location": job.location,
+                "description": job.description,
+                "url": job.url,
+                "match_score": job.match_score,
+                "created_at": job.created_at.isoformat(),
+            }
+            for job in jobs
+        ],
+    }
+
+
+@app.delete(f"{settings.api_v1_prefix}/users/me", status_code=204)
+def delete_account(
+    payload: AccountDeleteRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Password confirmation failed")
+    db.delete(user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get(f"{settings.api_v1_prefix}/profile", response_model=ProfileRead | None)
@@ -99,4 +309,6 @@ def create_job(
 def list_jobs(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> list[Job]:
-    return list(db.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc())))
+    return list(
+        db.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc()))
+    )
