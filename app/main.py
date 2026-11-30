@@ -244,6 +244,8 @@ def export_account(
         "profile": (
             {
                 "full_name": profile.full_name,
+                "contact_email": profile.contact_email,
+                "phone": profile.phone,
                 "headline": profile.headline,
                 "location": profile.location,
                 "summary": profile.summary,
