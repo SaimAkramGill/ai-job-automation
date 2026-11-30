@@ -19,7 +19,7 @@ export default function ResumesPage() {
   const [fields, setFields] = useState<Record<string, unknown>>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   async function load() {
     if (!token) return;
