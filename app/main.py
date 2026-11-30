@@ -30,10 +30,11 @@ def health() -> dict[str, str]:
 
 @app.post(f"{settings.api_v1_prefix}/auth/register", response_model=UserRead, status_code=201)
 def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
-    existing = db.scalar(select(User).where(User.email == payload.email))
+    normalized_email = str(payload.email).lower()
+    existing = db.scalar(select(User).where(User.email == normalized_email))
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
-    user = User(email=str(payload.email).lower(), password_hash=hash_password(payload.password))
+    user = User(email=normalized_email, password_hash=hash_password(payload.password))
     db.add(user)
     db.commit()
     db.refresh(user)
